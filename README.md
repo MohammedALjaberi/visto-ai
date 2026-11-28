@@ -97,7 +97,7 @@ Then:
 
 4. **Watch it in dry run.** The example config starts with `dryRun: true`: every pull request is reviewed and recorded, and **nothing is posted to GitHub** until you set `dryRun: false`.
 
-The [Quick start guide](https://visto-ai.com/docs/quick-start/) walks through every step, including the web UI and putting the service behind HTTPS. To build from source instead, clone the repository and run `docker compose up -d --build --wait`.
+The [Quick start guide](https://visto-ai.com/docs/quick-start/) walks through every step, including the web UI and putting the service behind HTTPS. If you already run Postgres, you can [use plain `docker run`](https://visto-ai.com/docs/quick-start/#run-it-with-docker-run-instead) without Compose. To build from source, clone the repository and run `docker compose up -d --build --wait`.
 
 ## How it works
 

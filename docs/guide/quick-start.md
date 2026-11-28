@@ -7,7 +7,7 @@ This page takes you from nothing to a running reviewer. You will run the service
 
 ## What you need
 
-- **A server with Docker and Docker Compose**, reachable from GitHub over HTTPS. The service listens on port `8080`; put a reverse proxy or a tunnel with TLS in front of it.
+- **A server with Docker and Docker Compose**, reachable from GitHub over HTTPS. The service listens on port `8080`; put a reverse proxy or a tunnel with TLS in front of it. Plain Docker without Compose works too: see [Run it with docker run instead](#run-it-with-docker-run-instead).
 - **A GitHub account that can create a GitHub App.** To review an organisation's repositories, you need to be an owner of that organisation.
 - **A model API key.** [OpenRouter](https://openrouter.ai) works out of the box. Any OpenAI-compatible chat-completions endpoint works too.
 - **Node 26 on the machine with your browser**, only if you create the GitHub App with the `app:create` command (recommended). It needs nothing installed beyond Node itself.
@@ -152,6 +152,44 @@ docker compose exec app npm run dev:send-webhook -- --url http://localhost:8080/
 ```
 
 The kinds are `pull_request`, `review` and `comment`. For `comment`, `--body <text>` sets the comment's text, so `--body /review` sends a command. For `pull_request`, `--action opened|synchronize` (default `opened`) and `--head <sha>` (default `abc123`) choose the action and the head commit.
+
+## Run it with docker run instead
+
+Compose is the simplest path because it brings Postgres along. If you already run Postgres, or prefer plain `docker run`, the image needs only three things: the config mounted at `/config/config.yml`, the variables from `.env`, and port `8080`.
+
+You do not need `compose.yaml`. Download the other two files as in step 1, then fill them in as in steps 2 and 3. Point `DATABASE_URL` at your own Postgres, for example `postgres://visto:<password>@db.internal:5432/visto`; the database must exist, and the service creates its tables at start. `POSTGRES_PASSWORD` is only for the bundled database, so you can delete it.
+
+```bash
+docker run -d --name visto-ai \
+  --restart unless-stopped \
+  --stop-timeout 660 \
+  --env-file .env \
+  -v "$PWD/config.local.yml:/config/config.yml:ro" \
+  -p 8080:8080 \
+  vistoaichecker/visto-ai:latest
+```
+
+`--stop-timeout 660` gives running reviews up to 10 minutes to finish when the container stops. `docker run --env-file` reads each value literally, so do not put quotes around values in `.env`.
+
+To run Postgres in a container too, put both containers on one network and use the database container's name as the host:
+
+```bash
+docker network create visto
+docker run -d --name visto-db --network visto --restart unless-stopped \
+  -e POSTGRES_DB=visto -e POSTGRES_PASSWORD=<password> \
+  -v visto-db-data:/var/lib/postgresql/data postgres:17
+```
+
+Then set `DATABASE_URL=postgres://postgres:<password>@visto-db:5432/visto` and add `--network visto` to the `docker run` for `visto-ai`.
+
+In the rest of the guide, replace each Compose command with its plain Docker equivalent:
+
+| Compose | docker run |
+|---|---|
+| `docker compose logs -f app` | `docker logs -f visto-ai` |
+| `docker compose restart app` | `docker restart visto-ai` |
+| `docker compose exec app <command>` | `docker exec visto-ai <command>` |
+| `docker compose pull` and `up -d` | `docker pull vistoaichecker/visto-ai:<tag>`, then `docker stop visto-ai`, `docker rm visto-ai` and the same `docker run` |
 
 ## Next steps
 
