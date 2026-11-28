@@ -257,7 +257,7 @@ function Header({ review, selector }: { review: OneReview; selector: ReactNode }
         {selector}
         {pull.url.startsWith('https://') ? (
           <Button asChild>
-            <a href={pull.url} rel="noreferrer">
+            <a href={pull.url} target="_blank" rel="noopener noreferrer">
               Open on GitHub
             </a>
           </Button>

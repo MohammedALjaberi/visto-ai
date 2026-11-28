@@ -195,7 +195,7 @@ function JobLine({ job, now, paused }: { job: ActivityJob; now: string; paused: 
         <div className={TITLE_BOX}>
           {/* Linked only to an https address; the service always builds one, so any other is shown as text. */}
           {job.url.startsWith('https://') ? (
-            <a href={job.url} rel="noreferrer" className={TITLE_LINK}>
+            <a href={job.url} target="_blank" rel="noopener noreferrer" className={TITLE_LINK}>
               {job.title ?? name}
             </a>
           ) : (

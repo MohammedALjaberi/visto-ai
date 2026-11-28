@@ -238,7 +238,8 @@ test('In review now shows each stage with its words, who asked, when it started 
   // The title cell: the title linked to the pull request, over its repository, number and head.
   const link = screen.getByRole('link', { name: 'Cache the tax table per region' });
   expect(link).toHaveAttribute('href', 'https://github.example.test/acme/shop/pull/131');
-  expect(link).toHaveAttribute('rel', 'noreferrer');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   expect(classes(link)).toEqual(words(titleLink));
   expect(classes(link.parentElement)).toEqual(words(titleBox));
   const sub = link.nextElementSibling;
@@ -314,7 +315,8 @@ test('the title of what runs links only to an https address', async () => {
   open(fakeApi({ activity: () => Promise.resolve({ ...ACTIVITY, jobs }) }).api);
   const link = await screen.findByRole('link', { name: 'Cache the tax table per region' });
   expect(link).toHaveAttribute('href', 'https://github.example.test/acme/shop/pull/131');
-  expect(link).toHaveAttribute('rel', 'noreferrer');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   const table = within(region('In review now')).getByRole('table');
   expect(within(table).getAllByRole('link').map((one) => one.textContent)).toEqual(['Cache the tax table per region']);
   expect(document.querySelector('[href^="javascript:"]')).toBeNull();

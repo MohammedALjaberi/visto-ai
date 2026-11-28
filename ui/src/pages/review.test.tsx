@@ -180,7 +180,11 @@ test('the header shows the title, the pull request, its author, branches and hea
     const element = screen.getByText(text);
     expect(element).toHaveClass('font-mono', 'text-[12.5px]');
   }
-  expect(screen.getByRole('link', { name: 'Open on GitHub' })).toHaveAttribute('href', 'https://github.example.test/acme/shop/pull/128');
+  const github = screen.getByRole('link', { name: 'Open on GitHub' });
+  expect(github).toHaveAttribute('href', 'https://github.example.test/acme/shop/pull/128');
+  // GitHub opens in a new tab, so the dashboard stays open.
+  expect(github).toHaveAttribute('target', '_blank');
+  expect(github).toHaveAttribute('rel', 'noopener noreferrer');
   expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Activity/acme/shop #128');
   view.unmount();
 
