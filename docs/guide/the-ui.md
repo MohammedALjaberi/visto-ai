@@ -81,7 +81,8 @@ Three rules come with open sign-in:
 
 - **Always a viewer.** A person let in only because sign-in is open is a viewer whatever their account's role says, so an admin cannot make them one in Settings. To be an admin through GitHub, a login must be in `ui.accounts` or a team.
 - **Public repositories only.** While the key is on, the service ignores every event of a repository GitHub does not mark public (the delivery is recorded as ignored with the reason `private_repository`), so no private code or comment is ever stored. What the database held before the key was turned on stays visible: turn it on only on a deployment that has never reviewed a private repository. A review already queued when a repository turns private still runs, and what is stored stays visible. `npm run eval:seed-memory` refuses a config with the key on, since a history file can come from a private repository.
-- **The account cap.** With 1,000 accounts, a new person's sign-in removes the viewer account a sign-in made whose last sign-in is the oldest, if that is at least 30 days ago (recorded as `removed` by `sign_in`). It never removes the account of a login in `ui.accounts`. With none that old, it is refused as `full`, and so is every new account, of any kind, until one is.
+- **The account cap.** With 1,000 accounts, a new person's sign-in removes the viewer account a sign-in made whose last sign-in is the oldest, if that is at least 30 days ago (recorded as `removed` by `sign_in`). It never removes the account of a login in `ui.accounts`. With none that old, it is refused as `full`. Only a GitHub sign-in frees an account: one made in Settings or by the command is refused as `full` as before, so when the cap is near, remove viewers in Settings to make room. Accounts made through open sign-in stay after the key is turned off; remove them in Settings.
+- **One session an account.** A sign-in through open sign-in ends that account's other sessions.
 
 ### Serve it at its own address over HTTPS
 
@@ -139,7 +140,7 @@ Only a GitHub user account, never a bot:
 
 A person is their login: a login freed on GitHub and taken by someone else gets that login's account and role. A login with an underscore, as Enterprise Managed Users have, cannot sign in (refused as `github`).
 
-A person let in finds their account by login, letter case aside; with none, the sign-in makes one as a **viewer**, recorded as made by `sign_in`. A role an admin sets holds for every later sign-in. With 1,000 accounts and none for this login, the sign-in is refused as `full`: "This deployment keeps 1,000 accounts at most. An admin can remove one."
+A person let in finds their account by login, letter case aside; with none, the sign-in makes one as a **viewer**, recorded as made by `sign_in`. A role an admin sets holds for every later sign-in. With 1,000 accounts and none for this login, the sign-in is refused as `full`: "This deployment keeps 1,000 accounts at most. An admin can remove one." With `ui.openSignIn`, it first frees an idle viewer's account if it can (see [Open sign-in to anyone](#open-sign-in-to-anyone-for-a-public-demo)).
 
 ## Sessions
 
@@ -195,7 +196,7 @@ Admins keep accounts in Settings, under **Accounts**, which lists each account's
 
 Account changes run one at a time under a table lock that leaves reads free, and re-check the asking admin's session under it: two admins who demote each other at once leave one admin.
 
-Every change is recorded in `visto_ai.ui_account_changes`: when, who (`by_kind` `password` or `github` with `by_name`, `command`, or `sign_in` for a GitHub row made at first sign-in), the `change` (`made`, `role`, `reset`, `removed` or `password_changed`), the account's kind and name as text, and the new role. It has no screen (see [Who is signed in](#who-is-signed-in)).
+Every change is recorded in `visto_ai.ui_account_changes`: when, who (`by_kind` `password` or `github` with `by_name`, `command`, or `sign_in` for a GitHub row made at first sign-in, or removed by open sign-in to make room), the `change` (`made`, `role`, `reset`, `removed` or `password_changed`), the account's kind and name as text, and the new role. It has no screen (see [Who is signed in](#who-is-signed-in)).
 
 ### The accounts command
 
@@ -214,7 +215,7 @@ Every change is recorded in `visto_ai.ui_account_changes`: when, who (`by_kind` 
 - Its changes follow the UI's rules, the last admin included, and are recorded as made by `command`.
 - npm prints two lines of its own first; scripts run `npm run --silent accounts -- ...`.
 
-Exit codes: 0 when done; 1 for a refusal, printed as its code (`bad_login`, `name_taken`, `full`, `not_found` or `last_admin`), `not_migrated`, a failure, or `github sign-in is off`; 2 for a usage error, a config issue (`config: <issue>`), or a config with no database.
+Exit codes: 0 when done; 1 for a refusal, printed as its code (`bad_login`, `name_taken`, `full`, `not_found` or `last_admin`), `not_migrated`, a failure, `github sign-in is off`, or `with open sign-in and no team, an admin login must be in ui.accounts`; 2 for a usage error, a config issue (`config: <issue>`), or a config with no database.
 
 ## The layout
 
@@ -527,8 +528,8 @@ Run these in the service's database (`docker compose exec db psql -U postgres -d
 #### Who is signed in
 
 ```sql
--- who is signed in now, and as whom
-select a.kind, a.name, a.role, s.via, s.created_at, s.last_used_at, s.expires_at
+-- who is signed in now, and as whom (an `anyone` session is a viewer whatever a.role says)
+select a.kind, a.name, case when s.via = 'anyone' then 'viewer' else a.role end as role, s.via, s.created_at, s.last_used_at, s.expires_at
 from visto_ai.ui_sessions s join visto_ai.ui_accounts a on a.id = s.account_id where s.expires_at > now() order by s.last_used_at desc;
 -- the record of account changes, newest first
 select at, by_kind, by_name, change, account_kind, account_name, role from visto_ai.ui_account_changes order by at desc, id desc limit 100;

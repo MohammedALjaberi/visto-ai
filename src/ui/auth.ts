@@ -7,7 +7,7 @@ import type { UiConfig } from '../config/load.ts';
 import type { Db } from '../db/types.ts';
 import { ANYONE, MAX_ACCOUNTS, githubSignIn } from '../db/ui-accounts.ts';
 import type { AccountKind, AccountRow, Role } from '../db/ui-accounts.ts';
-import { createSession, deleteExpired, deleteSession, liveStates, readSession, saveState, takeState } from '../db/ui-sessions.ts';
+import { createSession, deleteExpired, deleteSession, deleteSessionsOf, liveStates, readSession, saveState, takeState } from '../db/ui-sessions.ts';
 import { SIGN_IN_TIMEOUT_MS } from '../forge/types.ts';
 import type { ForgeChecks, ForgeSignIn, SignedIn } from '../forge/types.ts';
 import { codeOf } from '../shell/codes.ts';
@@ -195,6 +195,8 @@ export function createAuth(deps: AuthDeps): Auth {
       await createSession(deps.db, {
         idHash: hashOf(id), login: account.name, via: way.via, accountId: account.id, at: iso(now), expiresAt: iso(now + SESSION_MS),
       });
+      // Open sign-in keeps one session an account, so nobody can pile up rows by signing in again and again.
+      if (way.via === ANYONE) await deleteSessionsOf(deps.db, account.id, hashOf(id));
       return { outcome: 'ok', reason: null, id };
     } catch {
       return refuse('failed');

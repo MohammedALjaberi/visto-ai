@@ -604,6 +604,12 @@ test('with open sign-in a login in no list is let in as anyone, always a viewer,
   const closed = h.with({});
   assert.equal(await closed.sessionOf(cookie(C)), null);
   assert.equal((await closed.sessionOf(cookie(F)))?.login, 'octo-lead');
+
+  // Signing in again through open sign-in ends the account's other session; a named login keeps all of its own.
+  assert.equal((await h.signIn('code-4')).answer.status, 302);
+  assert.equal((await h.signIn('code-1')).answer.status, 302);
+  assert.deepEqual((await via(h.db)).sort(), [['octo-guest', 'anyone'], ['octo-lead', 'account'], ['octo-lead', 'account']]);
+  assert.equal(await h.auth.sessionOf(cookie(C)), null);
   await h.db.close();
 });
 
