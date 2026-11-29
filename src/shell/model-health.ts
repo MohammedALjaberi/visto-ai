@@ -5,8 +5,11 @@ export const KEY_CHECK_TIMEOUT_MS = 10_000;
 
 export type KeyCheck = 'ok' | 'auth' | 'no_credit' | 'unknown';
 
-/** An OpenRouter free model: its id ends in ':free', and it costs nothing, so a key with no limit left still reaches it. */
-const isFree = (id: string): boolean => id.endsWith(':free');
+/**
+ * An OpenRouter free model: its id ends in ':free' (in any letter case, as OpenRouter reads it), and it costs nothing, so a
+ * key with no limit left still reaches it.
+ */
+const isFree = (id: string): boolean => id.toLowerCase().endsWith(':free');
 
 /**
  * Asks the model endpoint whether the key works. Never rejects. A key with no limit left is out of credit only while one of

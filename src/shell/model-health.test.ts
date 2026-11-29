@@ -45,9 +45,10 @@ test('a key with no limit left is not out of credit while every model it is used
   // One model that is not free, first or a fallback, needs what is left.
   assert.equal(await check(spent, 'example/one:free', ['example/two']), 'no_credit');
   assert.equal(await check(spent, 'example/one', ['example/two:free']), 'no_credit');
-  // ':free' must end the id, as written.
-  assert.equal(await check(spent, 'example/one:FREE', []), 'no_credit');
+  // ':free' must end the id, in any letter case, as OpenRouter reads it.
+  assert.equal(await check(spent, 'example/one:FREE', ['example/two:Free']), 'ok');
   assert.equal(await check(spent, 'example/free', []), 'no_credit');
+  assert.equal(await check(spent, 'example/one:free-tier', []), 'no_credit');
   // A refusal of the key itself stands, free models or not.
   assert.equal(await check(() => new Response('', { status: 402 }), 'example/one:free', []), 'no_credit');
   assert.equal(await check(() => new Response('', { status: 401 }), 'example/one:free', []), 'auth');
