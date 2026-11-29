@@ -100,7 +100,7 @@ The service reads `ui/dist` once, at start, and serves it from memory, so restar
 
 ## Sign in with a password
 
-The sign-in page has a name, a password and **Sign in**, and **Sign in with GitHub** while that is on. The name is trimmed and lower-cased before lookup.
+The sign-in page has a name, a password and **Sign in**, and **Sign in with GitHub** while that is on. With `ui.openSignIn`, **Sign in with GitHub** comes first, under a line saying that anyone with a GitHub account can sign in as a viewer, and the name and password follow. The name is trimmed and lower-cased before lookup.
 
 ### One-time passwords
 
