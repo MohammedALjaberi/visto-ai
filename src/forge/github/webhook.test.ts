@@ -80,3 +80,31 @@ test('a delivery id longer than MAX_ID_CHARS is no_delivery_id', () => {
   const got = reader.read(headers(body, { 'x-github-delivery': 'd'.repeat(MAX_ID_CHARS) }), body);
   assert.equal(got.ok && got.delivery, 'd'.repeat(MAX_ID_CHARS));
 });
+
+test('with publicOnly an event of a repository not marked public reads as ignored private_repository; a ping and a public one read as before', () => {
+  const open = createGithubWebhookReader(secret, { publicOnly: true });
+  const comment = (repository: unknown) => ({
+    action: 'created', ...(repository === undefined ? {} : { repository }), issue: { number: 7, pull_request: {} },
+    comment: { id: 31, user: { login: 'octo-dev', type: 'User' }, author_association: 'OWNER', created_at: '2026-03-01T10:00:00Z', body: 'hello' },
+  });
+  const read = (r: typeof reader, payload: unknown, name = 'issue_comment') => {
+    const body = Buffer.from(JSON.stringify(payload));
+    return r.read(headers(body, { 'x-github-event': name }), body);
+  };
+  const ignored = { ok: true, delivery: 'd-1', name: 'issue_comment', action: 'created', event: { kind: 'ignored', reason: 'private_repository' } };
+  for (const repository of [
+    { name: 'shop', owner: { login: 'acme' }, private: true },
+    { name: 'shop', owner: { login: 'acme' } },
+    { name: 'shop', owner: { login: 'acme' }, private: 'false' },
+    undefined,
+  ]) {
+    assert.deepEqual(read(open, comment(repository)), ignored, JSON.stringify(repository));
+  }
+  const pub = comment({ name: 'shop', owner: { login: 'acme' }, private: false });
+  assert.deepEqual(read(open, pub), read(reader, pub));
+  assert.equal((read(open, pub) as { event: { kind: string } }).event.kind, 'general_comment');
+  // Without publicOnly a private repository's event reads as it always has.
+  const priv = comment({ name: 'shop', owner: { login: 'acme' }, private: true });
+  assert.equal((read(reader, priv) as { event: { kind: string } }).event.kind, 'general_comment');
+  assert.deepEqual(read(open, { zen: 'x' }, 'ping'), { ok: true, delivery: 'd-1', name: 'ping', action: null, event: { kind: 'ping' } });
+});

@@ -6,7 +6,7 @@ import type { AccountKind, Role } from './ui-accounts.ts';
 const LAST_USE_STEP_MS = 60_000;
 
 /**
- * `via`: 'account', the team's "org/slug" as the file wrote it (call 11), or 'password'. `login` is the account's name at sign-in,
+ * `via`: 'account', the team's "org/slug" as the file wrote it (call 11), 'anyone' (open sign-in), or 'password'. `login` is the account's name at sign-in,
  * never read back.
  */
 export async function createSession(db: Db, s: { idHash: string; login: string; via: string; accountId: number; at: string; expiresAt: string }): Promise<void> {

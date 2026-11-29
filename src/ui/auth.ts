@@ -5,7 +5,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { UiConfig } from '../config/load.ts';
 import type { Db } from '../db/types.ts';
-import { MAX_ACCOUNTS, githubSignIn } from '../db/ui-accounts.ts';
+import { ANYONE, MAX_ACCOUNTS, githubSignIn } from '../db/ui-accounts.ts';
 import type { AccountKind, AccountRow, Role } from '../db/ui-accounts.ts';
 import { createSession, deleteExpired, deleteSession, liveStates, readSession, saveState, takeState } from '../db/ui-sessions.ts';
 import { SIGN_IN_TIMEOUT_MS } from '../forge/types.ts';
@@ -24,7 +24,7 @@ export const MAX_LIVE_STATES = 1000;
 export interface AuthDeps {
   db: Db;
   // Never the client id or secret, which only the adapter holds: the config's `ui` itself is refused by type.
-  ui: Pick<UiConfig, 'accounts' | 'teams' | 'publicUrl'> & { clientId?: never; clientSecret?: never };
+  ui: Pick<UiConfig, 'accounts' | 'teams' | 'publicUrl' | 'openSignIn'> & { clientId?: never; clientSecret?: never };
   signIn: ForgeSignIn | null;   // null: GitHub sign-in off
   checks: Pick<ForgeChecks, 'isTeamMember'>;
   clock: () => Date; log: (entry: Record<string, unknown>) => void;
@@ -116,15 +116,18 @@ export function createAuth(deps: AuthDeps): Auth {
   const callback = `${deps.ui.publicUrl}/api/auth/callback`;
   const accounts = new Set(deps.ui.accounts.map((login) => login.toLowerCase()));
   const teams = deps.ui.teams;
+  const open = deps.ui.openSignIn === true;
   let sweptAt: number | null = null;
 
   // Call 11: a login named in the file, else an active member of one of the teams. Every team is read at once; the first one
-  // written that answers yes lets the person in. With no yes, a team that could not be read refuses as it does alone.
+  // written that answers yes lets the person in. With no yes, open sign-in lets anyone in; without it, a team that could not
+  // be read refuses as it does alone.
   async function wayIn(signIn: ForgeSignIn, login: string): Promise<{ via: string } | Ending> {
     if (accounts.has(login.toLowerCase())) return { via: 'account' };
     const answers = await Promise.all(teams.map((team) => memberOf(signIn, team, login)));
     const at = answers.indexOf(true);
     if (at >= 0) return { via: teams[at]! };
+    if (open) return { via: ANYONE };
     return answers.find((answer) => answer !== false && answer !== true) ?? refuse('not_allowed');
   }
 
@@ -179,8 +182,9 @@ export function createAuth(deps: AuthDeps): Auth {
     // when its session then fails.
     let account: AccountRow;
     try {
-      const found = await githubSignIn(deps.db, user.login, iso(now), MAX_ACCOUNTS);
+      const found = await githubSignIn(deps.db, user.login, iso(now), MAX_ACCOUNTS, open);
       if (found === 'full') return refuse('full');
+      if (found.freed) deps.log({ event: 'ui_account', change: 'removed', role: null });
       if (found.made) deps.log({ event: 'ui_account', change: 'made', role: found.account.role });
       account = found.account;
     } catch {
@@ -199,6 +203,7 @@ export function createAuth(deps: AuthDeps): Auth {
 
   // Call 11: the way a session was let in must still hold in this config, whatever else the config names.
   function stillHolds(row: { login: string; via: string }): boolean {
+    if (row.via === ANYONE) return open;
     if (row.via === 'account') return accounts.has(row.login.toLowerCase());
     return teams.some((team) => row.via.toLowerCase() === team.toLowerCase());
   }
@@ -252,7 +257,9 @@ export function createAuth(deps: AuthDeps): Auth {
       // A database that rejects (the read or the last use's write) is an error for the route, never a sign-out.
       const row = await readSession(deps.db, idHash, now);
       if (row === null || !holds(row)) return null;
-      return { login: row.login, idHash, csrf: tokenOf(id), accountId: row.accountId, kind: row.kind, role: row.role };
+      // A session open sign-in let in is a viewer's, whatever its account's role.
+      const role = row.via === ANYONE ? 'viewer' : row.role;
+      return { login: row.login, idHash, csrf: tokenOf(id), accountId: row.accountId, kind: row.kind, role };
     },
 
     async signOut(session) {
