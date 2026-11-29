@@ -160,6 +160,9 @@ export function SignIn({ api, error, onSignedIn }: { api: Api; error: string | n
   }
 
   const alert = said === null ? (error ? textOf(REASONS, error) : null) : said.text;
+  // With sign-in open to anyone, what the page says of its password form reads by that form, below GitHub's way in; the
+  // reason GitHub sent back reads above it.
+  const byForm = open && said !== null;
   const alertLine = alert ? (
     <p role="alert" className="text-sm text-bad">
       {alert}
@@ -184,11 +187,12 @@ export function SignIn({ api, error, onSignedIn }: { api: Api; error: string | n
             <p className="text-sm text-muted">
               {open ? 'Anyone with a GitHub account can sign in and look around, as a viewer.' : 'Sign in with your name and password.'}
             </p>
-            {alertLine}
+            {byForm ? null : alertLine}
             {open ? (
               <>
                 {githubLink}
                 <p className="text-sm text-muted">Or with your name and password:</p>
+                {byForm ? alertLine : null}
               </>
             ) : null}
             <form aria-label="Sign in with a password" className="flex flex-col gap-3" onSubmit={signIn}>

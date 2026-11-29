@@ -607,6 +607,10 @@ test('with sign-in open to anyone the ways say so, for the page to put GitHub fi
   assert.deepEqual(await open.send('GET', '/api/auth/ways'), { status: 200, headers: JSON_HEADERS, body: JSON.stringify({ github: true, open: true }) });
   assert.equal((await open.send('GET', '/api/auth/start')).status, 302);
   await open.db.close();
+  // Open without GitHub sign-in is no way in: the ways do not say open.
+  const closed = await harness(false, undefined, false, false, true);
+  assert.deepEqual(await closed.send('GET', '/api/auth/ways'), { status: 200, headers: JSON_HEADERS, body: JSON.stringify({ github: false }) });
+  await closed.db.close();
 });
 
 test('each account route answers each refusal with its status and code', async () => {

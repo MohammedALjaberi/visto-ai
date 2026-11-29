@@ -320,6 +320,25 @@ test('with sign-in open to anyone, the way through GitHub comes first and says w
   }
 });
 
+test('with sign-in open to anyone, a refusal of the password reads by the password form, below the way through GitHub', async () => {
+  const { api } = fakeApi({ ways: () => Promise.resolve({ github: true, open: true }), passwordSignIn: () => Promise.reject(new RequestFailed(401, 'refused')) });
+  const { unmount } = render(<SignIn api={api} error="denied" onSignedIn={() => {}} />);
+  const link = await screen.findByRole('link', { name: 'Sign in with GitHub' });
+  const form = screen.getByRole('form', { name: 'Sign in with a password' });
+  fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'octo-admin' } });
+  fireEvent.change(within(form).getByLabelText('Password'), { target: { value: 'a wrong password of mine' } });
+  fireEvent.submit(form);
+  const alert = await screen.findByText(REFUSED);
+  expect(alert).toHaveAttribute('role', 'alert');
+  // One alert: the refusal replaced the reason GitHub sent back.
+  expect(screen.getAllByRole('alert')).toEqual([alert]);
+  const or = screen.getByText(OR_PASSWORD);
+  for (const [before, after] of [[link, or], [or, alert], [alert, form]] as const) {
+    expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  unmount();
+});
+
 test('a right password signs in, and a refusal says its sentence and keeps the name', async () => {
   const answer = later<SignInStep>();
   const { api, sent } = fakeApi({ passwordSignIn: () => answer.promise });
