@@ -373,7 +373,7 @@ export async function startService(config: ServiceConfig, deps: ServiceDeps): Pr
       db, clock, dryRun: config.dryRun, reviewPlaces: config.limits.queueConcurrency, withdrawPlaces: WITHDRAW_CONCURRENCY,
       holds: (ref) => runner.holds(ref), paused: pauseCode, pullRequestUrl: deps.pullRequestUrl,
     },
-    files: ui.files, ui: { publicUrl: ui.access.publicUrl, github: ui.signIn !== null }, log: say,
+    files: ui.files, ui: { publicUrl: ui.access.publicUrl, github: ui.signIn !== null, ...(ui.access.openSignIn === true ? { open: true as const } : {}) }, log: say,
     // The dependencies are the ones it started with.
     insight: {
       db, clock, inForce,
