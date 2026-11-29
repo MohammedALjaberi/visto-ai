@@ -2524,6 +2524,8 @@ test('with open sign-in a login the file names nowhere signs in through the serv
   const yaml = 'ui:\n  accounts: [octo-lead]\n  openSignIn: true\n  publicUrl: https://visto.example.test\n';
   const h = await harness({ uiYaml: yaml, ui: { signIn, files, passwordCost: PASSWORDS_FOR_TESTS } });
   await (await h.start()).settled;
+  // The sign-in page is told that anyone may sign in.
+  assert.equal((await h.request('GET', '/api/auth/ways')).body, '{"github":true,"open":true}');
   const start = await h.request('GET', '/api/auth/start');
   const state = new URL(String(start.headers.location)).searchParams.get('state') ?? '';
   const back = await h.request('GET', `/api/auth/callback?code=code-1&state=${state}`, Buffer.from(''), { cookie: cookieOf(start.headers['set-cookie']) });

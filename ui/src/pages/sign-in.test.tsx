@@ -33,6 +33,8 @@ const BUSY = 'The service is busy. Try again in a moment.';
 const UNREACHABLE = 'The service could not be reached. Try again in a moment.';
 const FAILED = 'The sign-in failed.';
 const OR_GITHUB = 'Or with the GitHub account this deployment lets in:';
+const OPEN_LINE = 'Anyone with a GitHub account can sign in and look around, as a viewer.';
+const OR_PASSWORD = 'Or with your name and password:';
 const ONE_TIME = 'k7m2q9xh4wz8r3bt6pn5';
 
 const notExpected = (): Promise<never> => Promise.reject(new RequestFailed(500, 'not_expected'));
@@ -275,6 +277,45 @@ test('the sign-in page is a centred card with the brand, its heading, the passwo
     expect(screen.queryByText(OR_GITHUB)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(fake.sent('ways')).toEqual([['ways']]);
+    shown.unmount();
+  }
+});
+
+test('with sign-in open to anyone, the way through GitHub comes first and says who may use it, then the password form', async () => {
+  const { api } = fakeApi({ ways: () => Promise.resolve({ github: true, open: true }) });
+  const { unmount } = render(<SignIn api={api} error="full" onSignedIn={() => {}} />);
+  const link = await screen.findByRole('link', { name: 'Sign in with GitHub' });
+  expect(link).toHaveAttribute('href', '/api/auth/start');
+  // GitHub's way in is the one to take: it is the primary button, and the password form's is a plain one.
+  expect(classes(link)).toEqual(words(primary, 'self-start'));
+  expect(classes(screen.getByRole('button', { name: 'Sign in' }))).toEqual(words(button, 'self-start'));
+  const title = screen.getByRole('heading', { level: 1, name: 'Sign in' });
+  const line = screen.getByText(OPEN_LINE);
+  expect(line.tagName).toBe('P');
+  expect(classes(line)).toEqual(words('text-sm text-muted'));
+  const alert = screen.getByRole('alert');
+  const or = screen.getByText(OR_PASSWORD);
+  expect(or.tagName).toBe('P');
+  expect(classes(or)).toEqual(words('text-sm text-muted'));
+  const form = screen.getByRole('form', { name: 'Sign in with a password' });
+  // In this order: the heading, who may sign in, a reason GitHub sent back, GitHub's way in, then the password form.
+  const order = [title, line, alert, link, or, form];
+  for (const [i, element] of order.slice(1).entries()) {
+    expect((order[i]?.compareDocumentPosition(element) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  expect(form.contains(or)).toBe(false);
+  expect(screen.queryByText('Sign in with your name and password.')).toBeNull();
+  expect(screen.queryByText(OR_GITHUB)).toBeNull();
+  unmount();
+
+  // Open but GitHub off, or an open that is not a yes: the page as it is without open sign-in.
+  for (const ways of [{ github: false, open: true }, { github: true, open: 'true' }] as unknown as Ways[]) {
+    const fake = fakeApi({ ways: () => Promise.resolve(ways) });
+    const shown = render(<SignIn api={fake.api} error={null} onSignedIn={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByText('Sign in with your name and password.')).toBeInTheDocument();
+    expect(screen.queryByText(OPEN_LINE)).toBeNull();
+    expect(screen.queryByText(OR_PASSWORD)).toBeNull();
     shown.unmount();
   }
 });
