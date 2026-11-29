@@ -96,10 +96,11 @@ test('with publicOnly an event of a repository not marked public reads as ignore
     { name: 'shop', owner: { login: 'acme' }, private: true },
     { name: 'shop', owner: { login: 'acme' } },
     { name: 'shop', owner: { login: 'acme' }, private: 'false' },
-    undefined,
   ]) {
     assert.deepEqual(read(open, comment(repository)), ignored, JSON.stringify(repository));
   }
+  // With no repository at all the event is malformed already, and stays so.
+  assert.deepEqual(read(open, comment(undefined)), { ...ignored, event: { kind: 'ignored', reason: 'malformed' } });
   const pub = comment({ name: 'shop', owner: { login: 'acme' }, private: false });
   assert.deepEqual(read(open, pub), read(reader, pub));
   assert.equal((read(open, pub) as { event: { kind: string } }).event.kind, 'general_comment');
@@ -107,4 +108,9 @@ test('with publicOnly an event of a repository not marked public reads as ignore
   const priv = comment({ name: 'shop', owner: { login: 'acme' }, private: true });
   assert.equal((read(reader, priv) as { event: { kind: string } }).event.kind, 'general_comment');
   assert.deepEqual(read(open, { zen: 'x' }, 'ping'), { ok: true, delivery: 'd-1', name: 'ping', action: null, event: { kind: 'ping' } });
+  // An event already read as ignored keeps its own reason.
+  assert.deepEqual(read(open, { action: 'created' }, 'push'), read(reader, { action: 'created' }, 'push'));
+  assert.equal((read(open, { action: 'created' }, 'push') as { event: { reason: string } }).event.reason, 'unknown_event');
+  assert.equal((read(open, { action: 'created', repository: { private: true } }, 'pull_request') as { event: { reason: string } }).event.reason,
+    (read(reader, { action: 'created', repository: { private: true } }, 'pull_request') as { event: { reason: string } }).event.reason);
 });

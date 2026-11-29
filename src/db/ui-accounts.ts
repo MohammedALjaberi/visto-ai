@@ -163,10 +163,10 @@ function signInOf(db: Db, login: string, at: string): Promise<AccountRow | null>
 /**
  * Call 18: the GitHub account of `login`, its name and last sign-in written; made as a viewer when there is none. With `freeIdle`
  * (open sign-in) and the accounts full, the viewer row a sign-in made whose last sign-in is the oldest, and at least IDLE_MS
- * before `at`, is deleted first (`freed`), its sessions with it.
+ * before `at`, is deleted first (`freed`), its sessions with it; never the row of a login in `named` (the file's accounts).
  */
 export async function githubSignIn(
-  db: Db, login: string, at: string, max: number, freeIdle = false,
+  db: Db, login: string, at: string, max: number, freeIdle = false, named: readonly string[] = [],
 ): Promise<{ account: AccountRow; made: boolean; freed: boolean } | 'full'> {
   const found = await signInOf(db, login, at);
   if (found !== null) return { account: found, made: false, freed: false };
@@ -181,9 +181,10 @@ export async function githubSignIn(
         `delete from visto_ai.ui_accounts where id = (
            select id from visto_ai.ui_accounts
            where kind = 'github' and role = 'viewer' and made_by_kind = 'sign_in' and last_sign_in_at <= $1::timestamptz
+             and not lower(name) = any($2::text[])
            order by last_sign_in_at, id limit 1)
          returning ${A}`,
-        [new Date(Date.parse(at) - IDLE_MS).toISOString()]);
+        [new Date(Date.parse(at) - IDLE_MS).toISOString(), named.map((n) => n.toLowerCase())]);
       if (gone === null) return 'full';
       await recordChange(tx, { at, by: 'sign_in', byName: null, change: 'removed', kind: 'github', name: gone.name, role: null });
       freed = true;

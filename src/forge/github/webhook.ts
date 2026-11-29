@@ -20,7 +20,7 @@ function isPublic(payload: unknown): boolean {
   return isObject(payload) && isObject(payload.repository) && payload.repository.private === false;
 }
 
-/** `publicOnly` (open sign-in): every event but a ping of a repository that is not marked public reads as ignored. */
+/** `publicOnly` (open sign-in): every event read as something to handle, of a repository not marked public, reads as ignored. */
 export function createGithubWebhookReader(secret: string, opts: { publicOnly?: boolean } = {}): WebhookReader {
   if (secret === '') throw new Error('empty_webhook_secret');
   return {
@@ -38,7 +38,9 @@ export function createGithubWebhookReader(secret: string, opts: { publicOnly?: b
       if (!nonEmpty(name)) return { ok: false, reason: 'no_event_name' };
       const action = isObject(payload) && typeof payload.action === 'string' ? payload.action : null;
       const event = eventOf(name, payload);
-      if (opts.publicOnly === true && event.kind !== 'ping' && !isPublic(payload)) return { ok: true, delivery, name, action, event: PRIVATE };
+      if (opts.publicOnly === true && event.kind !== 'ping' && event.kind !== 'ignored' && !isPublic(payload)) {
+        return { ok: true, delivery, name, action, event: PRIVATE };
+      }
       return { ok: true, delivery, name, action, event };
     },
   };

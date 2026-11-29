@@ -203,8 +203,9 @@ The web UI at `<publicUrl>/ui/`. It is on when `publicUrl` is written. Without `
 | `publicUrl` | none | Where people open the service: an `https` URL with no path, or `http://localhost` or `http://127.0.0.1`. |
 | `accounts` | `[]` | GitHub logins (up to 100) who may also sign in through the GitHub App, as viewers until an admin says otherwise. |
 | `team` | none | One `<org>/<team-slug>`, or a list of up to 10. A member of any of them may sign in through GitHub. Install the app on each organisation named, with Members read. |
+| `openSignIn` | `false` | Anyone with a GitHub account may sign in, always as a viewer, for a public demo; events of a repository that is not public are then ignored. Needs a second, public app for sign-in: see [Open sign-in to anyone](the-ui.md#open-sign-in-to-anyone-for-a-public-demo). |
 
-With `accounts` or `team`, `app.clientId` and `app.clientSecret` must be written too, and the app's callback URL is `<publicUrl>/api/auth/callback`. Password accounts are made by an admin in Settings, and the first admin by `npm run accounts`.
+With `accounts`, `team` or `openSignIn`, `app.clientId` and `app.clientSecret` must be written too, and the app's callback URL is `<publicUrl>/api/auth/callback`. Password accounts are made by an admin in Settings, and the first admin by `npm run accounts`.
 
 ### `auditKey`
 

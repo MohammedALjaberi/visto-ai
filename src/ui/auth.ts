@@ -182,7 +182,7 @@ export function createAuth(deps: AuthDeps): Auth {
     // when its session then fails.
     let account: AccountRow;
     try {
-      const found = await githubSignIn(deps.db, user.login, iso(now), MAX_ACCOUNTS, open);
+      const found = await githubSignIn(deps.db, user.login, iso(now), MAX_ACCOUNTS, open, deps.ui.accounts);
       if (found === 'full') return refuse('full');
       if (found.freed) deps.log({ event: 'ui_account', change: 'removed', role: null });
       if (found.made) deps.log({ event: 'ui_account', change: 'made', role: found.account.role });
@@ -257,9 +257,7 @@ export function createAuth(deps: AuthDeps): Auth {
       // A database that rejects (the read or the last use's write) is an error for the route, never a sign-out.
       const row = await readSession(deps.db, idHash, now);
       if (row === null || !holds(row)) return null;
-      // A session open sign-in let in is a viewer's, whatever its account's role.
-      const role = row.via === ANYONE ? 'viewer' : row.role;
-      return { login: row.login, idHash, csrf: tokenOf(id), accountId: row.accountId, kind: row.kind, role };
+      return { login: row.login, idHash, csrf: tokenOf(id), accountId: row.accountId, kind: row.kind, role: row.role };
     },
 
     async signOut(session) {
